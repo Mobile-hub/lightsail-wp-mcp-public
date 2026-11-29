@@ -10,3 +10,5 @@ hosts       = ["example.org", "mcp.example.org"]
 #]
 # Optional: take over records made by hand (a migration's DNS switch); see main.tf.
 #allow_overwrite = true
+# Optional: someone else owns the zone. Nothing is created; publish `dns_records` there.
+#manage_records = false

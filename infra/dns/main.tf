@@ -6,8 +6,13 @@
 # allow_overwrite = true takes over records created by hand (a migration's DNS switch).
 # Records this stack holds are deleted by `terraform destroy`: for a live site, take them
 # out of the state (`terraform state rm`) instead of destroying.
+#
+# manage_records = false is for a zone this stack must not touch, because someone else owns
+# it. Nothing is created and the zone is not even read; the dns_records output lists what
+# the site needs, for its owner to publish.
 
 data "aws_route53_zone" "this" {
+  count        = var.manage_records ? 1 : 0
   name         = var.zone_name
   private_zone = false
 }
@@ -25,7 +30,7 @@ data "terraform_remote_state" "instance" {
 }
 
 locals {
-  zone = trimsuffix(data.aws_route53_zone.this.name, ".")
+  zone = trimsuffix(var.manage_records ? data.aws_route53_zone.this[0].name : var.zone_name, ".")
   ipv4 = length(var.hosts) == 0 ? null : coalesce(var.ipv4, try(data.terraform_remote_state.instance[0].outputs.ipv4, null))
   ipv6 = var.ipv6 != null ? var.ipv6 : try(data.terraform_remote_state.instance[0].outputs.ipv6, "")
   # null from the instance stack (no IPv6) behaves like "".
@@ -53,8 +58,8 @@ resource "terraform_data" "checks" {
 }
 
 resource "aws_route53_record" "a" {
-  for_each        = local.hosts
-  zone_id         = data.aws_route53_zone.this.zone_id
+  for_each        = var.manage_records ? local.hosts : toset([])
+  zone_id         = data.aws_route53_zone.this[0].zone_id
   name            = each.value
   type            = "A"
   ttl             = var.ttl
@@ -64,8 +69,8 @@ resource "aws_route53_record" "a" {
 }
 
 resource "aws_route53_record" "aaaa" {
-  for_each        = local.aaaa == "" ? toset([]) : local.hosts
-  zone_id         = data.aws_route53_zone.this.zone_id
+  for_each        = !var.manage_records || local.aaaa == "" ? toset([]) : local.hosts
+  zone_id         = data.aws_route53_zone.this[0].zone_id
   name            = each.value
   type            = "AAAA"
   ttl             = var.ttl
@@ -75,8 +80,8 @@ resource "aws_route53_record" "aaaa" {
 }
 
 resource "aws_route53_record" "extra" {
-  for_each        = local.extra
-  zone_id         = data.aws_route53_zone.this.zone_id
+  for_each        = var.manage_records ? local.extra : {}
+  zone_id         = data.aws_route53_zone.this[0].zone_id
   name            = each.value.name
   type            = each.value.type
   ttl             = coalesce(each.value.ttl, var.ttl)

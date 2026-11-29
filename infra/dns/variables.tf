@@ -1,3 +1,9 @@
+variable "manage_records" {
+  description = "false: touch nothing in Route 53, only work out the records (output dns_records) for whoever owns the zone, such as another team or a repository that manages DNS centrally. Turning it off on a stack that holds records deletes them: take them out of the state first if they must stay."
+  type        = bool
+  default     = true
+}
+
 variable "aws_profile" {
   description = "AWS CLI profile of the account that holds the hosted zone (null: default chain)."
   type        = string

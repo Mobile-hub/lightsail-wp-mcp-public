@@ -117,6 +117,23 @@ terraform -chdir=infra/dns apply -var-file=$HOME/my-site/dns.tfvars \
 **Elsewhere**, create the records by hand at your provider: an `A` with `ipv4` and an `AAAA`
 with `ipv6` for each name, TTL 300.
 
+**In Route 53, but owned by someone else** (another team, or a repository that manages
+every zone of an organization), keep the stack and tell it not to touch the zone:
+
+```bash
+# in ~/my-site/dns.tfvars:
+#   manage_records = false
+terraform -chdir=infra/dns apply -var-file=$HOME/my-site/dns.tfvars \
+  -state=$HOME/my-site/state/dns.tfstate
+terraform -chdir=infra/dns output -state=$HOME/my-site/state/dns.tfstate -json dns_records
+```
+
+It creates nothing and does not even read the zone, but still works out every record the
+site needs, the mail stack's included, for the zone's owner to publish. The provider still
+wants some valid AWS credentials, though not for the zone's account. Setting it on a stack
+that already holds records deletes them at the next apply; take them out of the state first
+(`terraform state rm`) if the owner is keeping them as they are.
+
 Either way, wait until they answer before going on, because the certificates are requested
 over HTTP:
 
@@ -315,7 +332,8 @@ terraform -chdir=infra/dns apply -var-file=$HOME/my-site/dns.tfvars \
 
 **Elsewhere:** create by hand what
 `terraform -chdir=infra/mail output -state=$HOME/my-site/state/mail.tfstate dns_records`
-lists. That is three DKIM CNAMEs, an MX and an SPF TXT for `mail.`, and the `_dmarc` TXT.
+lists, or, with `manage_records = false` in the DNS stack, what its own `dns_records` lists
+once `mail_state_path` points at the mail state. That is three DKIM CNAMEs, an MX and an SPF TXT for `mail.`, and the `_dmarc` TXT.
 Do not add an MX record for the domain itself.
 
 Wait for verification (usually minutes, at most 72 hours):

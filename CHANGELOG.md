@@ -6,6 +6,12 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `infra/dns` takes `manage_records = false` for a zone it must not touch: someone else's,
+  or one an organization manages in a single repository. It then creates nothing and does
+  not read the zone, and a new `dns_records` output lists every record the site needs (A,
+  AAAA and the mail stack's) for the zone's owner to publish. The default is unchanged.
+
 ## [0.11.2] - 2026-11-20
 
 ### Changed
